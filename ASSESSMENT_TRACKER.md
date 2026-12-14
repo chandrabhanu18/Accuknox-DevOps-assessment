@@ -1,0 +1,101 @@
+# AccuKnox DevOps Trainee Practical Assessment — Requirement Tracker
+
+**Primary Source of Truth:** `Accuknox-DevOps-Trainee-Practical-Assessment_2024(1).pdf` (Pages 1–3)  
+**Workspace:** `c:\PYTHON CHANDRA\Accuknox`  
+**Selected Problem Statement 2 Objectives:** Objective 1 (System Health Monitoring Script) & Objective 4 (Application Health Checker)  
+
+---
+
+## Status Legend
+
+- `NOT STARTED` — Work has not begun.
+- `IN PROGRESS` — Implementation or setup is underway.
+- `IMPLEMENTED` — Code/configuration is written, awaiting execution/testing.
+- `TESTING` — Actively running tests and collecting evidence.
+- `VERIFIED` — Executed and tested with verified evidence matching PDF requirements.
+- `BLOCKED` — Blocked by environment, missing access, or unresolved clarification.
+
+---
+
+## Assessment Conflict Clarification (Resolved by User)
+
+| Conflict ID | PDF Section A | PDF Section B | Conflict Description | Status | Resolution |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **CONF-01** | **Expected Artifacts** (Page 1): *"A private GitHub repository containing..."* | **Access Control** (Page 2): *"The GitHub repository should be set to public."* | The PDF contains contradictory instructions regarding whether the deliverable GitHub repository must be **private** or **public**. (Note: Upstream `nyrahul/wisecow` README also mentions private + collaborator `nyrahul`.) | `VERIFIED` (User Confirmed) | User confirmed **Public repository** (per PDF *Access Control* section) as the intended visibility for submission. |
+
+---
+
+## Problem Statement 1: Containerisation and Deployment of Wisecow Application on Kubernetes
+
+### Mandatory Requirements
+
+| Req ID | Exact Assessment Requirement | Category | Implementation Status | Related Source Files | Testing Status | Evidence / Verification Details | Pending Actions |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **PS1-01** | Obtain and include complete Wisecow original application source code from `https://github.com/nyrahul/wisecow`. | Source Code | `VERIFIED` | [wisecow.sh](file:///c:/PYTHON%20CHANDRA/Accuknox/wisecow.sh), [LICENSE](file:///c:/PYTHON%20CHANDRA/Accuknox/LICENSE) | Passed | Cloned `https://github.com/nyrahul/wisecow`; imported `wisecow.sh` (LF line endings) and `LICENSE` into repo root and initialized `git` (`main` branch). | — |
+| **PS1-02** | Develop a `Dockerfile` for creating a container image of the Wisecow application. | Dockerization | `VERIFIED` | [Dockerfile](file:///c:/PYTHON%20CHANDRA/Accuknox/Dockerfile), [.dockerignore](file:///c:/PYTHON%20CHANDRA/Accuknox/.dockerignore), [.gitattributes](file:///c:/PYTHON%20CHANDRA/Accuknox/.gitattributes) | Passed | `ubuntu:24.04` image installs `bash`, `fortune-mod`, `fortunes-min`, `cowsay`, `netcat-openbsd`; sets `PATH=/usr/games:...`; runs as explicit non-root UID/GID `10001` (`wisecow`) exposing port `4499`. | — |
+| **PS1-03** | Build and verify a working Docker container image of the Wisecow application. | Dockerization | `VERIFIED` | [Dockerfile](file:///c:/PYTHON%20CHANDRA/Accuknox/Dockerfile) | Passed | Built `wisecow:local` & `ghcr.io/chandrabhanu18/wisecow:latest` on Docker Engine `29.5.3`; ran container on port `14499`; `curl` returned `HTTP/1.1 200` with `<pre>` cowsay output; `app_health_checker.py` verified 3/3 checks `'up'` (`100.00%` uptime). | — |
+| **PS1-04** | Craft Kubernetes manifest files for deploying the Wisecow application in a Kubernetes environment. | Kubernetes Deployment | `VERIFIED` | [k8s/deployment.yaml](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/deployment.yaml) | Passed | Deployed to live `k3s v1.31.4+k3s1` cluster. Caught & resolved UID `1000` vs `1001` permission mismatch (`mkfifo` error) by aligning `Dockerfile` & `k8s/deployment.yaml` to UID/GID `10001`. `kubectl rollout status` succeeded; 2/2 Pods `1/1 Running` (`0` restarts). | — |
+| **PS1-05** | Expose the Wisecow app as a Kubernetes Service for accessibility. | Kubernetes Deployment | `VERIFIED` | [k8s/service.yaml](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/service.yaml) | Passed | Deployed `wisecow-service` (`NodePort`, `80:30499/TCP`) on `k3s`. `curl http://127.0.0.1:30499` returned `HTTP/1.1 200` cowsay response and `app_health_checker.py` verified `2/2` checks `'up'` (`100.00%` uptime). | — |
+| **PS1-06** | Implement a GitHub Actions workflow automating the build and push of the Docker image to a container registry whenever changes are committed to the repository. | CI/CD (Mandatory) | `IMPLEMENTED` | [.github/workflows/ci-cd.yml](file:///c:/PYTHON%20CHANDRA/Accuknox/.github/workflows/ci-cd.yml) | Not Tested Remotely (No GitHub Remote) | Implemented `test-scripts` and `build-and-push` jobs triggered on push/PR to `main`/`master` pushing `ghcr.io/<owner>/wisecow` via `GITHUB_TOKEN`. Not executed remotely because repo is not yet pushed to GitHub. | Push to public GitHub repository and verify GitHub Actions run & GHCR image push. |
+| **PS1-07** | Host all required artifacts in a public GitHub repository (per confirmed `CONF-01`). | Repository / Artifacts | `IN PROGRESS` | Local `git` repo (`main`) | Pending Remote Push | All artifacts committed locally on `main` with `CONF-01` resolved as **Public**. No `origin` remote or `gh` CLI is configured in this environment. | Create public GitHub repo, add `origin` remote, and `git push -u origin main`. |
+
+### Challenge Goals (Problem Statement 1)
+
+| Req ID | Exact Assessment Requirement | Category | Implementation Status | Related Source Files | Testing Status | Evidence / Verification Details | Pending Actions |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **PS1-CG-01** | **Continuous Deployment [Challenge Goal]:** Automatically deploy the updated application to the Kubernetes environment following successful image builds. | CI/CD (Challenge Goal) | `IMPLEMENTED` | [.github/workflows/ci-cd.yml](file:///c:/PYTHON%20CHANDRA/Accuknox/.github/workflows/ci-cd.yml) | Not Tested Remotely | Implemented `deploy-to-kubernetes` job (`needs: build-and-push`, gated on `vars.ENABLE_K8S_CD == 'true'` and `secrets.KUBECONFIG_B64`) applying `k8s/*.yaml`, updating image via `kubectl set image`, and checking `kubectl rollout status`. | Requires public GitHub push + reachable remote K8s cluster (`KUBECONFIG_B64` + `ENABLE_K8S_CD=true`) to execute live CD. |
+| **PS1-CG-02** | **TLS Implementation [Challenge Goal]:** Ensure that the Wisecow application supports secure TLS communication. | Security / TLS (Challenge Goal) | `VERIFIED` | [k8s/ingress.yaml](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/ingress.yaml), [k8s/generate-tls-cert.sh](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/generate-tls-cert.sh) | Passed | Created `wisecow-tls` Secret and deployed `wisecow-ingress` on `k3s` Traefik (`traefik.io/ingress-controller`). `curl -k --resolve wisecow.local:8443:127.0.0.1 https://wisecow.local:8443` returned `HTTP/1.1 200 OK` cowsay response; `openssl s_client` verified `subject=CN=wisecow.local, O=Wisecow`. | — |
+
+---
+
+## Problem Statement 2: Automation Scripts (Bash or Python — Select Any Two)
+
+*Note: Objectives 2 (Automated Backup Solution) and 3 (Log File Analyzer) are **NOT SELECTED** per user selection of Objectives 1 and 4.*
+
+### Selected Objective 1: System Health Monitoring Script
+
+| Req ID | Exact Assessment Requirement | Category | Implementation Status | Related Source Files | Testing Status | Evidence / Verification Details | Pending Actions |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **PS2-1-01** | Develop a script (Python or Bash) that monitors the health of a Linux system. | System Health Monitoring | `VERIFIED` | [scripts/system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/system_health_monitor.py) | Passed | Pure Python 3 stdlib script reading Linux `/proc` and filesystem stats. Executed natively inside Ubuntu WSL2 (`Linux 6.18.58.1-microsoft-standard-WSL2`). | — |
+| **PS2-1-02** | Check CPU usage and alert if exceeding predefined threshold (e.g., CPU usage > 80%). | System Health Monitoring | `VERIFIED` | [scripts/system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/system_health_monitor.py) | Passed | Reads `/proc/stat` across sampling interval; alerts on `> 80.0%` default (configurable). Verified by unit test (`90% > 80%`) and live WSL2 run (`3.76% > 0%`). | — |
+| **PS2-1-03** | Check memory usage and alert if exceeding predefined threshold. | System Health Monitoring | `VERIFIED` | [scripts/system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/system_health_monitor.py) | Passed | Parses `/proc/meminfo` (`MemTotal`, `MemAvailable`); alerts on `> 80.0%` default. Verified by unit test (`90% > 80%`) and live WSL2 run (`27.79% > 0%`). | — |
+| **PS2-1-04** | Check disk space usage and alert if exceeding predefined threshold. | System Health Monitoring | `VERIFIED` | [scripts/system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/system_health_monitor.py) | Passed | Checks `shutil.disk_usage`; alerts on `> 80.0%` default. Verified by unit test (`92% > 85%`) and live WSL2 run (`0.41% > 0%`). | — |
+| **PS2-1-05** | Check running processes (count / status / threshold) and alert if exceeding predefined threshold. | System Health Monitoring | `VERIFIED` | [scripts/system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/system_health_monitor.py) | Passed | Counts PIDs and `'R'` state processes in `/proc`; alerts on `> 300` default. Verified by unit test (`4 > 2`) and live WSL2 run (`6 > 0`). | — |
+| **PS2-1-06** | Send alerts to the console and/or a log file when any metric exceeds predefined thresholds. | System Health Monitoring | `VERIFIED` | [scripts/system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/system_health_monitor.py) | Passed | Logs timestamped `WARNING` alerts (`ALERT: ...`) to stdout and `--log-file`; returns exit code `1` on alert, `0` when healthy, `2` on error. | — |
+| **PS2-1-07** | Verify script runs successfully in Linux (Docker/WSL) and passes functional & error-handling tests. | Testing & Verification | `VERIFIED` | [tests/test_system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/tests/test_system_health_monitor.py) | Passed | 6/6 unit tests passed (healthy, all-thresholds alert, JSON mode, missing `/proc`, malformed `/proc/stat`/`meminfo`, invalid disk path); live WSL2 execution passed. | — |
+
+### Selected Objective 4: Application Health Checker
+
+| Req ID | Exact Assessment Requirement | Category | Implementation Status | Related Source Files | Testing Status | Evidence / Verification Details | Pending Actions |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **PS2-4-01** | Write a script (Python or Bash) that can check the uptime of an application and determine if it is functioning correctly or not. | Application Health Checker | `VERIFIED` | [scripts/app_health_checker.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/app_health_checker.py) | Passed | Supports single/multi-check uptime calculation (`up_checks / total_checks * 100`), latency, console/file logging, and JSON output. | — |
+| **PS2-4-02** | Accurately assess the application's status by checking HTTP status codes. | Application Health Checker | `VERIFIED` | [scripts/app_health_checker.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/app_health_checker.py) | Passed | Evaluates HTTP status codes (`200-299` default, configurable via `--expected-status`); tested `200`, `404`, `500`, `503`, and Wisecow raw `HTTP/1.1 200`. | — |
+| **PS2-4-03** | Detect and report if the application is `'up'` (functioning correctly) or `'down'` (unavailable or not responding). | Application Health Checker | `VERIFIED` | [scripts/app_health_checker.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/app_health_checker.py) | Passed | Explicitly outputs `'up'` or `'down'` with exit codes (`0` all up, `1` down, `2` invalid input). Verified against live `wisecow:local` container (`3/3` `'up'`) and `k3s` Service (`2/2` `'up'`). | — |
+| **PS2-4-04** | Test against live endpoints (including Wisecow), HTTP error status codes, unreachable ports, invalid URLs, and timeouts. | Testing & Verification | `VERIFIED` | [tests/test_app_health_checker.py](file:///c:/PYTHON%20CHANDRA/Accuknox/tests/test_app_health_checker.py) | Passed | 7/7 tests in `test_app_health_checker.py` passed (`13/13` total suite passed in Ubuntu WSL2) + live Docker container & live `k3s` NodePort Service probes passed. | — |
+
+---
+
+## Expected Artifacts & Supporting Deliverables Audit
+
+| Artifact ID | Required Artifact (PDF + Supporting Deliverables) | Source in Prompt/PDF | Present Locally | Present in GitHub Repo | Verified | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **ART-01** | Wisecow original application source code (`nyrahul/wisecow`) | PDF Expected Artifacts | Yes | Pending Push | Yes | [wisecow.sh](file:///c:/PYTHON%20CHANDRA/Accuknox/wisecow.sh), [LICENSE](file:///c:/PYTHON%20CHANDRA/Accuknox/LICENSE) at repo root. |
+| **ART-02** | `Dockerfile` for Wisecow application | PDF Expected Artifacts | Yes | Pending Push | Yes | Built & runtime-verified (`wisecow:local`). |
+| **ART-03** | Kubernetes Deployment manifest(s) | PDF Expected Artifacts | Yes | Pending Push | Yes | [k8s/deployment.yaml](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/deployment.yaml) verified on `k3s`. |
+| **ART-04** | Kubernetes Service manifest(s) (and Ingress/TLS manifests for Challenge Goal) | PDF K8s Req & Expected Artifacts | Yes | Pending Push | Yes | [k8s/service.yaml](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/service.yaml), [k8s/ingress.yaml](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/ingress.yaml), [k8s/generate-tls-cert.sh](file:///c:/PYTHON%20CHANDRA/Accuknox/k8s/generate-tls-cert.sh) verified on `k3s`. |
+| **ART-05** | CI/CD pipeline configuration & GitHub Actions workflow file | PDF Expected Artifacts | Yes | Pending Push | Implemented (Local) | [.github/workflows/ci-cd.yml](file:///c:/PYTHON%20CHANDRA/Accuknox/.github/workflows/ci-cd.yml); awaits GitHub push for remote run. |
+| **ART-06** | System Health Monitoring Python script | PDF PS2 Objective 1 | Yes | Pending Push | Yes | [scripts/system_health_monitor.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/system_health_monitor.py) + tests verified. |
+| **ART-07** | Application Health Checker Python script | PDF PS2 Objective 4 | Yes | Pending Push | Yes | [scripts/app_health_checker.py](file:///c:/PYTHON%20CHANDRA/Accuknox/scripts/app_health_checker.py) + tests verified. |
+| **ART-08** | `README.md` supporting documentation | Prompt Supporting Deliverable | Yes | Pending Push | Yes | [README.md](file:///c:/PYTHON%20CHANDRA/Accuknox/README.md). |
+| **ART-09** | `ASSESSMENT_TRACKER.md` | Prompt Section 2 | Yes | Pending Push | Yes | Continuously updated. |
+| **ART-10** | `FINAL_ASSESSMENT_REPORT.md` | Prompt Section 9 | Yes | Pending Push | Yes | [FINAL_ASSESSMENT_REPORT.md](file:///c:/PYTHON%20CHANDRA/Accuknox/FINAL_ASSESSMENT_REPORT.md). |
+
+---
+
+## Milestone Audit Log
+
+- **Milestone 1 (PDF Audit & Tracker Initialization):** Extracted all requirements, challenge goals, expected artifacts, selected PS2 objectives, and `CONF-01` visibility conflict.
+- **Milestone 2 (Environment & Wisecow Source):** Cloned `nyrahul/wisecow`, verified Docker Engine `29.5.3` and Ubuntu WSL2 (`Python 3.14.4`).
+- **Milestone 3 (Docker, Scripts & Tests):** Built and verified `wisecow:local` Docker image (fixing missing `fortunes-min`); implemented and verified both PS2 Python scripts (`13/13` tests + live WSL2 + live Docker container).
+- **Milestone 4 (Live Kubernetes & TLS Verification):** Confirmed `CONF-01` (`Public` repo) and launched temporary `rancher/k3s:v1.31.4-k3s1` cluster; caught and fixed UID mismatch (`1000` vs `1001` -> unified `10001`); verified `wisecow-deployment` (`2/2 Running`), `wisecow-service` (`NodePort 30499`), and `wisecow-ingress` HTTPS TLS (`https://wisecow.local:8443` + `openssl s_client`), then cleaned up temporary `k3s` container.
+- **Milestone 5 (Final Compliance Reporting & Local Git Commit):** Completed `FINAL_ASSESSMENT_REPORT.md`, re-verified `13/13` Python tests, and prepared clean local `main` git branch ready for push to a public GitHub repository.
