@@ -3,3 +3,6 @@ __pycache__/
 *.log
 .pytest_cache/
 tmp_wisecow/
+*.key
+*.crt
+*.pem

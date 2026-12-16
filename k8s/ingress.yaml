@@ -5,11 +5,12 @@ metadata:
   labels:
     app: wisecow
   annotations:
-    nginx.ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
-    # Uses the cluster's default IngressClass (e.g., nginx or traefik).
-    # Set ingressClassName explicitly if your cluster has multiple ingress controllers.
+    # Route HTTP (web) and HTTPS (websecure); HTTP->HTTPS 308 redirect is enforced
+    # globally on Traefik's 'web' entrypoint via k8s/traefik-values.yaml.
+    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
 spec:
+  ingressClassName: traefik
   tls:
     - hosts:
         - wisecow.local

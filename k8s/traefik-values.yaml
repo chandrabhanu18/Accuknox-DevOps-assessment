@@ -1,0 +1,34 @@
+# Minimal Traefik Helm Chart v43.3.0 (Traefik v3.8.2) values for Docker Desktop Kubernetes
+
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+
+providers:
+  kubernetesIngress:
+    enabled: true
+    publishedService:
+      enabled: true
+
+ports:
+  web:
+    port: 8000
+    exposedPort: 80
+    expose:
+      default: true
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    port: 8443
+    exposedPort: 443
+    expose:
+      default: true
+
+service:
+  enabled: true
+  spec:
+    type: LoadBalancer

@@ -12,7 +12,8 @@ Implementation and verification repository for the **AccuKnox DevOps Trainee Pra
 ├── k8s/
 │   ├── deployment.yaml                # Kubernetes Deployment for Wisecow
 │   ├── service.yaml                   # Kubernetes NodePort Service exposing port 4499
-│   ├── ingress.yaml                   # TLS-enabled NGINX Ingress (Challenge Goal)
+│   ├── traefik-values.yaml            # Official Traefik Helm chart v43.3.0 local values
+│   ├── ingress.yaml                   # TLS-enabled Traefik Ingress (Challenge Goal)
 │   └── generate-tls-cert.sh           # Helper to generate self-signed kubernetes.io/tls Secret
 ├── scripts/
 │   ├── system_health_monitor.py       # Problem Statement 2, Objective 1 (Linux health monitor)
@@ -57,21 +58,28 @@ kubectl apply -f k8s/service.yaml
 kubectl get pods,svc -l app=wisecow
 ```
 
-### 3. Secure TLS Communication (Challenge Goal)
+### 3. Secure TLS Communication with Traefik Ingress (Challenge Goal)
 
-Create the TLS Secret (`wisecow-tls`) and apply the TLS Ingress:
+Install Traefik (`v3.8.2` via official Helm chart `v43.3.0`) on Docker Desktop Kubernetes, create the self-signed TLS Secret (`wisecow-tls`), and apply the Traefik Ingress:
 
 ```bash
+helm repo add traefik https://traefik.github.io/charts
+helm repo update
+helm install traefik traefik/traefik --namespace traefik --create-namespace --version 43.3.0 -f k8s/traefik-values.yaml
+
 chmod +x k8s/generate-tls-cert.sh
 ./k8s/generate-tls-cert.sh default wisecow-tls wisecow.local
 kubectl apply -f k8s/ingress.yaml
 ```
 
-Test TLS termination (with an NGINX Ingress Controller):
+Test HTTP-to-HTTPS redirect and TLS termination locally (without editing the Windows `hosts` file):
 
 ```bash
+curl -sSI --resolve wisecow.local:80:127.0.0.1 http://wisecow.local
 curl -vk --resolve wisecow.local:443:127.0.0.1 https://wisecow.local
 ```
+
+> **Note:** `wisecow-tls` uses a self-signed certificate for local testing (`SAN=DNS:wisecow.local,DNS:localhost,IP:127.0.0.1`). Browsers will display a self-signed certificate warning locally; production deployments should use a publicly trusted CA certificate (e.g., via `cert-manager` + Let's Encrypt).
 
 ### 4. GitHub Actions CI/CD Pipeline
 
