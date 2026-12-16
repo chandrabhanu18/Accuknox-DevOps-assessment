@@ -81,30 +81,35 @@ jobs:
 
   deploy-to-kubernetes:
     name: Continuous Deployment to Kubernetes (Challenge Goal)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CD_RUNNER || 'ubuntu-latest' }}
     needs: build-and-push
     if: github.event_name != 'pull_request' && vars.ENABLE_K8S_CD == 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install kubectl
+      - name: Install kubectl if not present
         uses: azure/setup-kubectl@v4
 
-      - name: Configure kubeconfig from repository secret
+      - name: Configure kubeconfig from repository secret (when provided)
         run: |
-          if [ -z "${{ secrets.KUBECONFIG_B64 }}" ]; then
-            echo "ERROR: KUBECONFIG_B64 secret is not configured."
+          if [ -n "${{ secrets.KUBECONFIG_B64 }}" ]; then
+            mkdir -p "$HOME/.kube"
+            echo "${{ secrets.KUBECONFIG_B64 }}" | base64 --decode > "$HOME/.kube/config"
+            chmod 600 "$HOME/.kube/config"
+          elif [ ! -f "$HOME/.kube/config" ] && [ -z "${KUBECONFIG:-}" ]; then
+            echo "ERROR: Neither KUBECONFIG_B64 secret nor runner ~/.kube/config is configured."
             exit 1
           fi
-          mkdir -p "$HOME/.kube"
-          echo "${{ secrets.KUBECONFIG_B64 }}" | base64 --decode > "$HOME/.kube/config"
-          chmod 600 "$HOME/.kube/config"
 
-      - name: Apply Kubernetes manifests and roll out new image
+      - name: Ensure TLS secret exists, apply manifests, and roll out new image
         run: |
           LOWER_IMAGE=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
           SHORT_SHA="${GITHUB_SHA::7}"
+          if ! kubectl get secret wisecow-tls >/dev/null 2>&1; then
+            chmod +x k8s/generate-tls-cert.sh
+            ./k8s/generate-tls-cert.sh default wisecow-tls wisecow.local
+          fi
           kubectl apply -f k8s/deployment.yaml
           kubectl apply -f k8s/service.yaml
           kubectl apply -f k8s/ingress.yaml

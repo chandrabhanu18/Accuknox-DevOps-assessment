@@ -16,9 +16,13 @@ Implementation and verification repository for the **AccuKnox DevOps Trainee Pra
 │   └── generate-tls-cert.sh           # Helper to generate self-signed kubernetes.io/tls Secret
 ├── scripts/
 │   ├── system_health_monitor.py       # Problem Statement 2, Objective 1 (Linux health monitor)
+│   ├── automated_backup.py            # Problem Statement 2, Objective 2 (Bonus: Automated backup)
+│   ├── log_file_analyzer.py           # Problem Statement 2, Objective 3 (Bonus: Log analyzer)
 │   └── app_health_checker.py          # Problem Statement 2, Objective 4 (HTTP health checker)
 ├── tests/
 │   ├── test_system_health_monitor.py  # Unit & threshold/error tests for system monitor
+│   ├── test_automated_backup.py       # Unit & archive/remote command tests for backup script
+│   ├── test_log_file_analyzer.py      # Unit & parsing/summary tests for log analyzer
 │   └── test_app_health_checker.py     # Unit & HTTP integration tests for app checker
 ├── Dockerfile                         # Container image definition for Wisecow
 ├── .dockerignore
@@ -74,13 +78,13 @@ curl -vk --resolve wisecow.local:443:127.0.0.1 https://wisecow.local
 The workflow at [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) runs on every push/pull request to `main`/`master`:
 1. **`test-scripts`**: Executes the Problem Statement 2 Python test suite (`python3 -m unittest discover -s tests -v`).
 2. **`build-and-push`** *(Mandatory CI)*: Builds the `Dockerfile` and pushes tagged images (`sha-<short_sha>` and `latest`) to GitHub Container Registry (`ghcr.io/<owner>/wisecow`) on every commit to `main`/`master`.
-3. **`deploy-to-kubernetes`** *(Continuous Deployment Challenge Goal)*: When repository variable `ENABLE_K8S_CD` is set to `true` and secret `KUBECONFIG_B64` (base64-encoded kubeconfig) is configured, applies `k8s/*.yaml`, updates the deployment image to the newly built SHA tag, and verifies `kubectl rollout status`.
+3. **`deploy-to-kubernetes`** *(Continuous Deployment Challenge Goal)*: When repository variable `ENABLE_K8S_CD` is set to `true` (with either `KUBECONFIG_B64` secret for a cloud cluster or `CD_RUNNER=self-hosted` for a local cluster runner), ensures the `wisecow-tls` Secret exists, applies `k8s/*.yaml`, updates the deployment image to the newly built SHA tag, and verifies `kubectl rollout status`.
 
 ---
 
-## Problem Statement 2: Automation Scripts (Objectives 1 & 4)
+## Problem Statement 2: Automation Scripts
 
-### Objective 1: Linux System Health Monitoring Script
+### Selected Objective 1: Linux System Health Monitoring Script
 
 Monitors Linux CPU usage, memory usage, disk space usage, and running processes via `/proc` and filesystem statistics, emitting console and log-file alerts when thresholds are exceeded:
 
@@ -104,6 +108,24 @@ python3 scripts/app_health_checker.py http://localhost:4499 --count 3 --interval
 ```
 
 Exit codes: `0` (all checks `'up'`), `1` (application `'down'`), `2` (invalid arguments/URL).
+
+### Bonus Objective 2: Automated Backup Solution
+
+Archives a directory (`.tar.gz` with SHA-256 checksum) and transfers it to a remote server (`ssh`/`rsync`), AWS S3 (`s3`), or a local archive destination, emitting a `SUCCESS`/`FAILURE` report:
+
+```bash
+python3 scripts/automated_backup.py ./k8s user@backup-host:/var/backups --target-type ssh --report-file backup_report.log
+```
+
+Exit codes: `0` (`SUCCESS`), `1` (`FAILURE`), `2` (report file/CLI error).
+
+### Bonus Objective 3: Web Server Log File Analyzer
+
+Parses Apache/Nginx access logs for HTTP 404 counts, top requested pages, top client IPs, HTTP status distribution, and bytes transferred:
+
+```bash
+python3 scripts/log_file_analyzer.py /var/log/nginx/access.log --top 5 --output summary.txt
+```
 
 ### Running Tests
 
